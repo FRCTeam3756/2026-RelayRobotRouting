@@ -1,10 +1,10 @@
 import time
 
-import cv2
 import numpy as np
 import ntcore
 import cscore
 
+import cv2
 from ultralytics import YOLO
 
 KP_LEFT_WRIST   = 9
@@ -34,6 +34,13 @@ ORANGE_AREA_THRESHOLD = 0.10
 
 STALENESS_LIMIT_S = 0.5
 FRAME_W, FRAME_H = 640, 480
+CAMERA_FPS = 30
+CAMERA_MOUNT_SCALE_DEG = 30.0
+
+CAMERA_SPECS = (
+    {"index": 0, "mount_deg": -30.0, "label": "Camera 0"},
+    {"index": 1, "mount_deg":  30.0, "label": "Camera 1"},
+)
 
 APPROACH_SPEED =  0.5   # non-hold → move forward
 RETREAT_SPEED  = -0.4   # hand DOWN → move back
@@ -136,7 +143,7 @@ def draw_skeleton(frame: np.ndarray, kp_xy: np.ndarray, kp_conf: np.ndarray,
 def pick_best_target(results, frame_bgr: np.ndarray):
     """
     From a YOLO pose result, return the best orange person as
-    (bbox_xyxy, keypoints_xy, keypoints_conf) or None.
+    (bbox_xyxy, keypoints_xy, keypoints_conf, area) or None.
 
     'Best' = largest bounding box area (closest person).
     """
@@ -168,29 +175,39 @@ def pick_best_target(results, frame_bgr: np.ndarray):
             best_area = area
             kp_xy   = kps.xy[i].cpu().numpy()    # shape (17, 2)
             kp_conf = kps.conf[i].cpu().numpy()  # shape (17,)
-            best = (bbox, kp_xy, kp_conf)
+            best = (bbox, kp_xy, kp_conf, area)
 
     return best
 
-def compute_outputs(bbox_xyxy: np.ndarray) -> float:
+def compute_outputs(bbox_xyxy: np.ndarray, camera_mount_deg: float = 0.0) -> float:
     """
     Compute (desiredAngle, desiredSpeed) both in [-1, 1].
     Angle is derived from horizontal offset of bbox centre.
     Speed is set by gesture (caller passes gesture separately).
+
+    The camera mount offset is folded into the steering value so a target
+    centered in Camera 0 still biases left and a target centered in Camera 1
+    still biases right.
     """
     cx = (bbox_xyxy[0] + bbox_xyxy[2]) / 2.0
     # Normalise: centre=0, left=-1, right=+1
     angle = (cx - FRAME_W / 2.0) / (FRAME_W / 2.0)
+    angle += camera_mount_deg / CAMERA_MOUNT_SCALE_DEG
     angle = float(np.clip(angle, -1.0, 1.0))
     return angle
 
-def draw_debug(frame, target, gesture, angle, speed):
+def draw_debug(frame, target, gesture, angle, speed, camera_label=None,
+               camera_mount_deg=None):
+    if camera_label is not None and camera_mount_deg is not None:
+        cv2.putText(frame, f"{camera_label} ({camera_mount_deg:+.0f} deg)",
+                    (10, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (180, 180, 180), 2)
+
     if target is None:
         cv2.putText(frame, "NO TARGET", (10, 40),
                     cv2.FONT_HERSHEY_SIMPLEX, 1.2, (0, 0, 255), 3)
         return
 
-    bbox, kp_xy, kp_conf = target
+    bbox, kp_xy, kp_conf = target[:3]
     x1, y1, x2, y2 = map(int, bbox)
     color = (0, 200, 255)
 
@@ -208,12 +225,60 @@ def draw_debug(frame, target, gesture, angle, speed):
     cv2.putText(frame, f"Angle: {angle:+.2f}  Speed: {speed:+.2f}", (10, 80),
                 cv2.FONT_HERSHEY_SIMPLEX, 0.8, (255, 255, 255), 2)
 
+
+def open_camera_sources(testing: bool):
+    """Open test webcams with OpenCV or robot cameras with CameraServer."""
+    sources = []
+
+    if testing:
+        for spec in CAMERA_SPECS:
+            capture = cv2.VideoCapture(spec["index"])
+            capture.set(cv2.CAP_PROP_FRAME_WIDTH, FRAME_W)
+            capture.set(cv2.CAP_PROP_FRAME_HEIGHT, FRAME_H)
+            capture.set(cv2.CAP_PROP_FPS, CAMERA_FPS)
+            sources.append({
+                "spec": spec,
+                "kind": "cv2",
+                "capture": capture,
+                "frame": np.zeros((FRAME_H, FRAME_W, 3), dtype=np.uint8),
+            })
+        return sources
+
+    cs_inst = cscore.CameraServer
+    for spec in CAMERA_SPECS:
+        camera = cs_inst.startAutomaticCapture(spec["index"])
+        camera.setResolution(FRAME_W, FRAME_H)
+        camera.setFPS(CAMERA_FPS)
+        if hasattr(camera, "setConnectionStrategy") and hasattr(cscore.VideoSource, "ConnectionStrategy"):
+            camera.setConnectionStrategy(cscore.VideoSource.ConnectionStrategy.kConnectionKeepOpen)
+        sink = cs_inst.getVideo(camera)
+        sources.append({
+            "spec": spec,
+            "kind": "cscore",
+            "camera": camera,
+            "sink": sink,
+            "frame": np.zeros((FRAME_H, FRAME_W, 3), dtype=np.uint8),
+        })
+
+    return sources
+
+
+def read_camera_frame(source):
+    """Read the next frame from a source and return (ok, frame, error)."""
+    if source["kind"] == "cv2":
+        ret, frame = source["capture"].read()
+        return ret, frame, None
+
+    timestamp, frame = source["sink"].grabFrame(source["frame"])
+    if timestamp == 0:
+        return False, source["frame"], source["sink"].getError()
+    return True, frame, None
+
 def main():
     MODEL = "yolo26n-pose.pt"
     TEAM = 3756
-    CAMERA_INDEXES = [0, 1]
     CONFIDENCE = 0.5
-    TESTING = True
+    TESTING = False
 
     print(f"[init] Loading model: {MODEL}")
     model = YOLO(MODEL)
@@ -233,60 +298,82 @@ def main():
     speed_pub.set(0.0)
     hb_pub.set(0)
 
-    print(f"[init] Opening camera {CAMERA_INDEXES[0]}...")
-    cs_inst = cscore.CameraServer
-    camera  = cs_inst.startAutomaticCapture(CAMERA_INDEXES[0])
-    camera.setResolution(FRAME_W, FRAME_H)
-    camera.setFPS(30)
-
-    sink  = cs_inst.getVideo()
-    frame = np.zeros((FRAME_H, FRAME_W, 3), dtype=np.uint8)
-    print("[init] Camera ready. Starting pipeline...\n")
+    sources = open_camera_sources(TESTING)
+    backend = "OpenCV laptop webcams" if TESTING else "CameraServer feeds"
+    print(f"[init] Cameras ready using {backend}. Starting pipeline...\n")
 
     last_valid_time = 0.0
     heartbeat = 0
 
-    cap = cv2.VideoCapture(0)
-
     try:
         while True:
-            if TESTING:
-                ret, frame = cap.read()
-                
-                if not ret:
-                    print("Error: Failed to grab frame.")
-                    break
-            else:
-                timestamp, frame = sink.grabFrame(frame)
+            detections = []
+            debug_frames = []
 
-                if timestamp == 0:
-                    print(f"[warn] Frame grab failed: {sink.getError()}")
-                    time.sleep(0.05)
+            for source in sources:
+                ok, frame, error = read_camera_frame(source)
+                if not ok:
+                    label = source["spec"]["label"]
+                    if source["kind"] == "cscore":
+                        print(f"[warn] {label} frame grab failed: {error}")
+                    else:
+                        print(f"[warn] {label} frame grab failed.")
                     continue
 
-            results = model.predict(
-                frame,
-                conf=CONFIDENCE,
-                classes=[0],       # persons only
-                verbose=False,
-            )
-
-            target = pick_best_target(results, frame)
-
-            if target is not None:
-                bbox, kp_xy, kp_conf = target
-                gesture = get_gesture(
-                    kp_xy,
-                    kp_conf,
-                    conf_threshold=GESTURE_CONF_THRESHOLD,
+                results = model.predict(
+                    frame,
+                    conf=CONFIDENCE,
+                    classes=[0],       # persons only
+                    verbose=False,
                 )
-                angle   = compute_outputs(bbox)
-                speed   = HOLD_SPEED if gesture == "hold" else APPROACH_SPEED
+
+                target = pick_best_target(results, frame)
+                if target is not None:
+                    bbox, kp_xy, kp_conf, area = target
+                    gesture = get_gesture(
+                        kp_xy,
+                        kp_conf,
+                        conf_threshold=GESTURE_CONF_THRESHOLD,
+                    )
+                    angle = compute_outputs(bbox, source["spec"]["mount_deg"])
+                    speed = HOLD_SPEED if gesture == "hold" else APPROACH_SPEED
+                    detections.append({
+                        "area": area,
+                        "gesture": gesture,
+                        "angle": angle,
+                        "speed": speed,
+                        "target": target,
+                        "spec": source["spec"],
+                    })
+                else:
+                    gesture = "hold"
+                    angle = 0.0
+                    speed = 0.0
+
+                debug_frame = frame.copy()
+                draw_debug(
+                    debug_frame,
+                    target,
+                    gesture,
+                    angle,
+                    speed,
+                    camera_label=source["spec"]["label"],
+                    camera_mount_deg=source["spec"]["mount_deg"],
+                )
+                debug_frames.append(debug_frame)
+
+            if detections:
+                best = max(detections, key=lambda item: item["area"])
+                target = best["target"]
+                gesture = best["gesture"]
+                angle = best["angle"]
+                speed = best["speed"]
                 last_valid_time = time.monotonic()
             else:
-                gesture = 'hold'
-                angle   = 0.0
-                speed   = 0.0
+                target = None
+                gesture = "hold"
+                angle = 0.0
+                speed = 0.0
 
             if time.monotonic() - last_valid_time > STALENESS_LIMIT_S:
                 angle = 0.0
@@ -297,8 +384,16 @@ def main():
             heartbeat += 1
             hb_pub.set(heartbeat)
 
-            debug_frame = frame.copy()
-            draw_debug(debug_frame, target, gesture, angle, speed)
+            if debug_frames:
+                if len(debug_frames) == 1:
+                    debug_frame = debug_frames[0]
+                else:
+                    debug_frame = np.hstack(debug_frames)
+            else:
+                debug_frame = np.zeros((FRAME_H, FRAME_W, 3), dtype=np.uint8)
+                cv2.putText(debug_frame, "NO CAMERA FRAMES", (10, 40),
+                            cv2.FONT_HERSHEY_SIMPLEX, 1.0, (0, 0, 255), 2)
+
             cv2.imshow("FRC Vision Pipeline", debug_frame)
             if cv2.waitKey(1) & 0xFF == ord('q'):
                 break
