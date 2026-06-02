@@ -1,5 +1,4 @@
 import time
-from collections import Counter, deque
 
 import cv2
 import numpy as np
@@ -36,15 +35,10 @@ ORANGE_AREA_THRESHOLD = 0.10
 STALENESS_LIMIT_S = 0.5
 FRAME_W, FRAME_H = 640, 480
 
-APPROACH_SPEED =  0.5   # hand UP   → move forward
+APPROACH_SPEED =  0.5   # non-hold → move forward
 RETREAT_SPEED  = -0.4   # hand DOWN → move back
-HOLD_SPEED     =  0.0   # hand at hip → stop
-GESTURE_SMOOTHING_WINDOW = 5
+HOLD_SPEED     =  0.0   # stop sign / hand out → stop
 GESTURE_CONF_THRESHOLD = 0.4
-GESTURE_MARGIN = 0.18
-RAISE_THRESHOLD = 0.28
-LOWER_THRESHOLD = 0.30
-MIN_TORSO_SCALE = 40.0
 
 
 def is_orange_person(frame_bgr: np.ndarray, bbox_xyxy: np.ndarray) -> bool:
@@ -65,95 +59,43 @@ def is_orange_person(frame_bgr: np.ndarray, bbox_xyxy: np.ndarray) -> bool:
 def get_gesture(keypoints_xy: np.ndarray, keypoints_conf: np.ndarray,
                 conf_threshold: float = 0.4) -> str:
     """
-    Returns 'up', 'down', or 'hold' using per-arm posture evidence.
+    Returns 'hold' when either hand is at or above chest height.
 
     Strategy:
-      - Evaluate each arm separately.
-      - Use torso scale so thresholds stay sane at different distances.
-      - Prefer a clear raised hand or lowered hand.
-      - Fall back to HOLD when the pose is ambiguous.
+      - Estimate chest height from the shoulder line.
+      - If either wrist is at or above that line, stop.
+      - Otherwise fall back to "up" so the robot keeps approaching.
     """
     def get_point(idx):
         if keypoints_conf[idx] < conf_threshold:
             return None
         return keypoints_xy[idx]
 
-    def y(idx):
-        pt = get_point(idx)
-        return None if pt is None else float(pt[1])
-
-    def torso_scale():
-        lengths = []
-        for shoulder_idx, hip_idx in (
-            (KP_LEFT_SHOULDER, KP_LEFT_HIP),
-            (KP_RIGHT_SHOULDER, KP_RIGHT_HIP),
-        ):
-            shoulder = get_point(shoulder_idx)
-            hip = get_point(hip_idx)
-            if shoulder is not None and hip is not None:
-                lengths.append(abs(float(shoulder[1]) - float(hip[1])))
-
-        if lengths:
-            return max(float(np.mean(lengths)), MIN_TORSO_SCALE)
-
-        shoulder_l = get_point(KP_LEFT_SHOULDER)
-        shoulder_r = get_point(KP_RIGHT_SHOULDER)
-        hip_l = get_point(KP_LEFT_HIP)
-        hip_r = get_point(KP_RIGHT_HIP)
-        widths = []
-        if shoulder_l is not None and shoulder_r is not None:
-            widths.append(float(abs(shoulder_l[0] - shoulder_r[0])))
-        if hip_l is not None and hip_r is not None:
-            widths.append(float(abs(hip_l[0] - hip_r[0])))
-
-        if widths:
-            return max(float(np.mean(widths)), MIN_TORSO_SCALE)
-
-        return 80.0
-
-    scale = torso_scale()
-
-    def arm_vote(wrist_idx, elbow_idx, shoulder_idx, hip_idx):
-        wrist_y = y(wrist_idx)
-        elbow_y = y(elbow_idx)
-        shoulder_y = y(shoulder_idx)
-        hip_y = y(hip_idx)
-
-        if wrist_y is None or shoulder_y is None or hip_y is None:
-            return "hold", 0.0
-
-        raise_score = (shoulder_y - wrist_y) / scale
-        lower_score = (wrist_y - hip_y) / scale
-
-        if elbow_y is not None:
-            if elbow_y <= shoulder_y:
-                raise_score += 0.12
-            if elbow_y >= shoulder_y:
-                lower_score += 0.08
-
-        if raise_score >= RAISE_THRESHOLD and raise_score >= lower_score + GESTURE_MARGIN:
-            return "up", raise_score
-        if lower_score >= LOWER_THRESHOLD and lower_score >= raise_score + GESTURE_MARGIN:
-            return "down", lower_score
-        return "hold", max(raise_score, lower_score)
-
-    votes = [
-        arm_vote(KP_LEFT_WRIST, KP_LEFT_ELBOW, KP_LEFT_SHOULDER, KP_LEFT_HIP),
-        arm_vote(KP_RIGHT_WRIST, KP_RIGHT_ELBOW, KP_RIGHT_SHOULDER, KP_RIGHT_HIP),
+    shoulder_points = [
+        point for point in (
+            get_point(KP_LEFT_SHOULDER),
+            get_point(KP_RIGHT_SHOULDER),
+        )
+        if point is not None
     ]
+    if not shoulder_points:
+        return "up"
 
-    strong_votes = [vote for vote, score in votes if vote != "hold"]
-    if not strong_votes:
-        return "hold"
-    if len(strong_votes) == 1:
-        return strong_votes[0]
+    chest_y = float(np.mean([float(point[1]) for point in shoulder_points]))
+    shoulder_sep = 0.0
+    if len(shoulder_points) == 2:
+        shoulder_sep = float(abs(shoulder_points[0][0] - shoulder_points[1][0]))
 
-    up_score = max((score for vote, score in votes if vote == "up"), default=0.0)
-    down_score = max((score for vote, score in votes if vote == "down"), default=0.0)
+    hold_margin = max(6.0, shoulder_sep * 0.08)
 
-    if abs(up_score - down_score) < GESTURE_MARGIN:
-        return "hold"
-    return "up" if up_score > down_score else "down"
+    for wrist_idx in (KP_LEFT_WRIST, KP_RIGHT_WRIST):
+        wrist = get_point(wrist_idx)
+        if wrist is None:
+            continue
+        if float(wrist[1]) <= chest_y + hold_margin:
+            return "hold"
+
+    return "up"
 
 
 def draw_skeleton(frame: np.ndarray, kp_xy: np.ndarray, kp_conf: np.ndarray,
@@ -303,7 +245,6 @@ def main():
 
     last_valid_time = 0.0
     heartbeat = 0
-    gesture_window = deque(maxlen=GESTURE_SMOOTHING_WINDOW)
 
     cap = cv2.VideoCapture(0)
 
@@ -334,25 +275,18 @@ def main():
 
             if target is not None:
                 bbox, kp_xy, kp_conf = target
-                raw_gesture = get_gesture(
+                gesture = get_gesture(
                     kp_xy,
                     kp_conf,
                     conf_threshold=GESTURE_CONF_THRESHOLD,
                 )
-                gesture_window.append(raw_gesture)
-                gesture = Counter(gesture_window).most_common(1)[0][0]
                 angle   = compute_outputs(bbox)
-                speed   = {
-                    'up':   APPROACH_SPEED,
-                    'down': RETREAT_SPEED,
-                    'hold': HOLD_SPEED,
-                }[gesture]
+                speed   = HOLD_SPEED if gesture == "hold" else APPROACH_SPEED
                 last_valid_time = time.monotonic()
             else:
                 gesture = 'hold'
                 angle   = 0.0
                 speed   = 0.0
-                gesture_window.clear()
 
             if time.monotonic() - last_valid_time > STALENESS_LIMIT_S:
                 angle = 0.0
