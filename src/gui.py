@@ -4,13 +4,14 @@ import cv2
 import numpy as np
 
 from constants.constants import Constants
+from constants.constants import RobotCommand
 
 
 class GUI():
     def __init__(self) -> None:
         pass
 
-    def draw_debug(self, frame, target, gesture, angle, speed, camera_label=None,
+    def draw_debug(self, frame, target, command, angle, speed, camera_label=None,
                    camera_mount_deg=None):
         if camera_label is not None and camera_mount_deg is not None:
             cv2.putText(frame, f"{camera_label} ({camera_mount_deg:+.0f} deg)",
@@ -28,14 +29,13 @@ class GUI():
         cv2.rectangle(frame, (x1, y1), (x2, y2), color, 2)
         self._draw_skeleton(frame, kp_xy, kp_conf)
 
-        gesture_color = {
-            'up':   (0, 255, 100),
-            'down': (0, 100, 255),
-            'hold': (200, 200, 200),
-        }[gesture]
+        command_color = {
+            RobotCommand.DRIVE: (0, 255, 100),
+            RobotCommand.WAIT: (200, 200, 200),
+        }[command]
 
-        cv2.putText(frame, f"Gesture: {gesture.upper()}", (10, 40),
-                    cv2.FONT_HERSHEY_SIMPLEX, 1.0, gesture_color, 2)
+        cv2.putText(frame, f"Command: {command.value}", (10, 40),
+                    cv2.FONT_HERSHEY_SIMPLEX, 1.0, command_color, 2)
         cv2.putText(frame, f"Angle: {angle:+.2f}  Speed: {speed:+.2f}", (10, 80),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.8, (255, 255, 255), 2)
 

@@ -7,6 +7,7 @@ import cv2
 from ultralytics import YOLO
 
 from constants.constants import Constants
+from constants.constants import RobotCommand
 from constants.display import DisplayConstants
 from constants.model import ModelConstants
 from src.camera_manager import CameraManager
@@ -57,23 +58,23 @@ def main():
                 target = detector.pick_best_target(results, frame)
                 if target is not None:
                     bbox, kp_xy, kp_conf, area = target
-                    gesture = classifier.get_gesture(
+                    command = classifier.get_command(
                         kp_xy,
                         kp_conf,
                         conf_threshold=ModelConstants.GESTURE_CONFIDENCE_THRESHOLD,
                     )
                     angle = pathfinder.compute_outputs(bbox, source["camera"]["mount_deg"])
-                    speed = Constants.HOLD_SPEED if gesture == "hold" else Constants.APPROACH_SPEED
+                    speed = Constants.WAIT_SPEED if command == RobotCommand.WAIT else Constants.APPROACH_SPEED
                     detections.append({
                         "area": area,
-                        "gesture": gesture,
+                        "command": command,
                         "angle": angle,
                         "speed": speed,
                         "target": target,
                         "camera": source["camera"],
                     })
                 else:
-                    gesture = "hold"
+                    command = RobotCommand.WAIT
                     angle = 0.0
                     speed = 0.0
 
@@ -81,7 +82,7 @@ def main():
                 gui.draw_debug(
                     debug_frame,
                     target,
-                    gesture,
+                    command,
                     angle,
                     speed,
                     camera_label=source["camera"]["label"],
@@ -92,13 +93,13 @@ def main():
             if detections:
                 best = max(detections, key=lambda item: item["area"])
                 target = best["target"]
-                gesture = best["gesture"]
+                command = best["command"]
                 angle = best["angle"]
                 speed = best["speed"]
                 last_valid_time = time.monotonic()
             else:
                 target = None
-                gesture = "hold"
+                command = RobotCommand.WAIT
                 angle = 0.0
                 speed = 0.0
 

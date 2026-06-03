@@ -1,7 +1,7 @@
 # Relay Robot Routing
 
 Detects Orange Shirted RamFerno members via YOLO26-Pose, draws a pose skeleton,
-uses a posture classifier to determine approach/retreat gesture,
+uses a posture classifier to determine a `Wait`/`Drive` command,
 and publishes desiredAngle + desiredSpeed to NetworkTables for a TalonSRX
 tank drive robot.
 

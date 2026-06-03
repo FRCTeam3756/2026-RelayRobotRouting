@@ -1,4 +1,10 @@
 import numpy as np
+from enum import Enum
+
+
+class RobotCommand(str, Enum):
+    WAIT = "Wait"
+    DRIVE = "Drive"
 
 
 class Constants:
@@ -29,6 +35,6 @@ class Constants:
 
     TEAM = 3756
 
-    APPROACH_SPEED = 0.5   # non-hold → move forward
+    APPROACH_SPEED = 0.5   # Drive → move forward
     RETREAT_SPEED = -0.4   # hand DOWN → move back
-    HOLD_SPEED = 0.0   # stop sign / hand out → stop
+    WAIT_SPEED = 0.0   # Wait → stop

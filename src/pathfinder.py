@@ -13,7 +13,7 @@ class Pathfinder():
         """
         Compute (desiredAngle, desiredSpeed) both in [-1, 1].
         Angle is derived from horizontal offset of bbox centre.
-        Speed is set by gesture (caller passes gesture separately).
+        Speed is set by the caller-provided command.
 
         The camera mount offset is folded into the steering value so a target
         centered in Camera 0 still biases left and a target centered in Camera 1
