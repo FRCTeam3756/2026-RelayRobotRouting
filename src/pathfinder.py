@@ -1,6 +1,8 @@
 import numpy as np
 
-from constants import Constants
+from constants.camera import CameraConstants
+from constants.constants import Constants
+from constants.display import DisplayConstants
 
 
 class Pathfinder():
@@ -19,7 +21,7 @@ class Pathfinder():
         """
         cx = (bbox_xyxy[0] + bbox_xyxy[2]) / 2.0
         # Normalise: centre=0, left=-1, right=+1
-        angle = (cx - Constants.FRAME_W / 2.0) / (Constants.FRAME_W / 2.0)
-        angle += camera_mount_deg / Constants.CAMERA_MOUNT_SCALE_DEG
+        angle = (cx - DisplayConstants.FRAME_W / 2.0) / (DisplayConstants.FRAME_W / 2.0)
+        angle += camera_mount_deg / CameraConstants.CAMERA_MOUNT_SCALE_DEG
         angle = float(np.clip(angle, -1.0, 1.0))
         return angle

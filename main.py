@@ -6,7 +6,9 @@ import ntcore
 import cv2
 from ultralytics import YOLO
 
-from constants import Constants
+from constants.constants import Constants
+from constants.display import DisplayConstants
+from constants.model import ModelConstants
 from src.camera_manager import CameraManager
 from src.classifier import Classifier
 from src.detector import Detector
@@ -16,8 +18,8 @@ from src.pathfinder import Pathfinder
 
 
 def main():
-    print(f"[init] Loading model: {Constants.MODEL}")
-    model = YOLO(Constants.MODEL)
+    print(f"[init] Loading model: {ModelConstants.MODEL}")
+    model = YOLO(ModelConstants.MODEL)
     print("[init] Model ready.")
 
     camera_manager = CameraManager()
@@ -47,7 +49,7 @@ def main():
 
                 results = model.predict(
                     frame,
-                    conf=Constants.CONFIDENCE,
+                    conf=ModelConstants.PREDICTION_CONFIDENCE_THRESHOLD,
                     classes=[0],       # persons only
                     verbose=False,
                 )
@@ -58,7 +60,7 @@ def main():
                     gesture = classifier.get_gesture(
                         kp_xy,
                         kp_conf,
-                        conf_threshold=Constants.GESTURE_CONFIDENCE_THRESHOLD,
+                        conf_threshold=ModelConstants.GESTURE_CONFIDENCE_THRESHOLD,
                     )
                     angle = pathfinder.compute_outputs(bbox, source["camera"]["mount_deg"])
                     speed = Constants.HOLD_SPEED if gesture == "hold" else Constants.APPROACH_SPEED
@@ -100,7 +102,7 @@ def main():
                 angle = 0.0
                 speed = 0.0
 
-            if time.monotonic() - last_valid_time > Constants.STALENESS_LIMIT_S:
+            if time.monotonic() - last_valid_time > ModelConstants.STALENESS_LIMIT_S:
                 angle = 0.0
                 speed = 0.0
             
@@ -114,7 +116,7 @@ def main():
                 debug_frame = gui._stack_debug_frames(debug_frames)
             else:
                 debug_frame = np.zeros(
-                    (Constants.FRAME_H, Constants.FRAME_W, 3), dtype=np.uint8)
+                    (DisplayConstants.FRAME_H, DisplayConstants.FRAME_W, 3), dtype=np.uint8)
                 cv2.putText(debug_frame, "NO CAMERA FRAMES", (10, 40),
                             cv2.FONT_HERSHEY_SIMPLEX, 1.0, (0, 0, 255), 2)
 

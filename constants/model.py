@@ -1,0 +1,5 @@
+class ModelConstants():
+    GESTURE_CONFIDENCE_THRESHOLD = 0.4
+    STALENESS_LIMIT_S = 0.5
+    MODEL = "yolo26n-pose.pt"
+    PREDICTION_CONFIDENCE_THRESHOLD = 0.5

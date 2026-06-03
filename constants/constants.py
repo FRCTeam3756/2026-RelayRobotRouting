@@ -27,29 +27,8 @@ class Constants:
     RIGHT_SIDE_COLOR = (255, 180, 0)
     CENTER_COLOR = (235, 235, 235)
 
-    STALENESS_LIMIT_S = 0.5
-    FRAME_W, FRAME_H = 640, 480
-    MAX_FPS = 30
-    CAMERA_MOUNT_SCALE_DEG = 30.0
-
-    # CAMERAS = (
-    #     {"index": "http://10.37.56.2:1181/?action=stream",
-    #         "mount_deg": -30.0, "label": "Camera 0"},
-    #     {"index": "http://10.37.56.2:1182/?action=stream",
-    #         "mount_deg":  30.0, "label": "Camera 1"}
-    # )
-    CAMERAS = (
-        {"index": 0,
-            "mount_deg": -30.0, "label": "Camera 0"},
-        {"index": 1,
-            "mount_deg":  30.0, "label": "Camera 1"}
-    )
-
-    MODEL = "yolo26n-pose.pt"
     TEAM = 3756
-    CONFIDENCE = 0.5
 
     APPROACH_SPEED = 0.5   # non-hold → move forward
     RETREAT_SPEED = -0.4   # hand DOWN → move back
     HOLD_SPEED = 0.0   # stop sign / hand out → stop
-    GESTURE_CONFIDENCE_THRESHOLD = 0.4

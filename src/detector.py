@@ -3,7 +3,7 @@
 import cv2
 import numpy as np
 
-from constants import Constants
+from constants.constants import Constants
 
 
 class Detector():

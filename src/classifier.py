@@ -2,8 +2,7 @@
 
 import numpy as np
 
-from constants import Constants
-
+from constants.constants import Constants
 
 class Classifier():
     def __init__(self) -> None:

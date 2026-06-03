@@ -1,6 +1,6 @@
 import ntcore
 
-from constants import Constants
+from constants.constants import Constants
 
 
 class NetworkTable():
