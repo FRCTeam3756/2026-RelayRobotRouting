@@ -8,5 +8,4 @@ import logging
 
 
 class LoggingConstants:
-    FPS_LOGGING_RATE: int = 200  # 1/x Frames
     LOG_LEVEL: int = logging.DEBUG

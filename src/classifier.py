@@ -1,12 +1,17 @@
-
+"""
+Copyright (c) FRC Team 3756 RamFerno.
+Open Source Software; you can modify and/or share it under the terms of
+the license viewable in the root directory of this project.
+"""
 
 import numpy as np
 
 from constants.constants import Constants, RobotCommand
+from logs.logging_setup import setup_logger
 
-class Classifier():
+class Classifier:
     def __init__(self) -> None:
-        pass
+        self.logger = setup_logger()
 
     def get_command(self, keypoints_xy: np.ndarray, keypoints_conf: np.ndarray,
                     conf_threshold: float = 0.4) -> RobotCommand:

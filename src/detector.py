@@ -1,14 +1,19 @@
-
+"""
+Copyright (c) FRC Team 3756 RamFerno.
+Open Source Software; you can modify and/or share it under the terms of
+the license viewable in the root directory of this project.
+"""
 
 import cv2
 import numpy as np
 
 from constants.constants import Constants
+from logs.logging_setup import setup_logger
 
 
-class Detector():
+class Detector:
     def __init__(self) -> None:
-        pass
+        self.logger = setup_logger()
 
     def pick_best_target(self, results, frame_bgr: np.ndarray):
         """

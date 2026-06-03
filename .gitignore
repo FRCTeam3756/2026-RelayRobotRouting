@@ -37,3 +37,6 @@ venv.bak/
 .pytype/
 
 *.pt
+
+logs/files/*
+!logs/files/.gitkeep

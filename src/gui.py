@@ -1,15 +1,20 @@
-
+"""
+Copyright (c) FRC Team 3756 RamFerno.
+Open Source Software; you can modify and/or share it under the terms of
+the license viewable in the root directory of this project.
+"""
 
 import cv2
 import numpy as np
 
 from constants.constants import Constants
 from constants.constants import RobotCommand
+from logs.logging_setup import setup_logger
 
 
-class GUI():
+class GUI:
     def __init__(self) -> None:
-        pass
+        self.logger = setup_logger()
 
     def draw_debug(self, frame, target, command, angle, speed, camera_label=None,
                    camera_mount_deg=None):

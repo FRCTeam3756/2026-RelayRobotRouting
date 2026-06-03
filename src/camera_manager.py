@@ -1,15 +1,20 @@
-
+"""
+Copyright (c) FRC Team 3756 RamFerno.
+Open Source Software; you can modify and/or share it under the terms of
+the license viewable in the root directory of this project.
+"""
 
 import cv2
 
 from constants.camera import CameraConstants
 from constants.constants import Constants
 from constants.display import DisplayConstants
+from logs.logging_setup import setup_logger
 
 
-class CameraManager():
+class CameraManager:
     def __init__(self) -> None:
-        pass
+        self.logger = setup_logger()
 
     def open_camera_sources(self):
         """Open all configured camera streams with OpenCV."""
@@ -25,6 +30,9 @@ class CameraManager():
                 "camera": camera,
                 "capture": capture,
             })
+
+        camera_labels = [source["camera"]["label"] for source in sources]
+        self.logger.info("Found %d sources: %s", len(sources), camera_labels)
 
         return sources
 

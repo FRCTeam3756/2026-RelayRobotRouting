@@ -1,3 +1,9 @@
+"""
+Copyright (c) FRC Team 3756 RamFerno.
+Open Source Software; you can modify and/or share it under the terms of
+the license viewable in the root directory of this project.
+"""
+
 import time
 
 import numpy as np
@@ -10,6 +16,7 @@ from constants.constants import Constants
 from constants.constants import RobotCommand
 from constants.display import DisplayConstants
 from constants.model import ModelConstants
+from logs.logging_setup import setup_logger
 from src.camera_manager import CameraManager
 from src.classifier import Classifier
 from src.detector import Detector
@@ -19,6 +26,8 @@ from src.pathfinder import Pathfinder
 
 
 def main():
+    logger = setup_logger()
+
     print(f"[init] Loading model: {ModelConstants.MODEL}")
     model = YOLO(ModelConstants.MODEL)
     print("[init] Model ready.")

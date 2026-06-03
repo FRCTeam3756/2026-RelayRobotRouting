@@ -1,13 +1,20 @@
+"""
+Copyright (c) FRC Team 3756 RamFerno.
+Open Source Software; you can modify and/or share it under the terms of
+the license viewable in the root directory of this project.
+"""
+
 import numpy as np
 
 from constants.camera import CameraConstants
 from constants.constants import Constants
 from constants.display import DisplayConstants
+from logs.logging_setup import setup_logger
 
 
-class Pathfinder():
+class Pathfinder:
     def __init__(self) -> None:
-        pass
+        self.logger = setup_logger()
 
     def compute_outputs(self, bbox_xyxy: np.ndarray, camera_mount_deg: float = 0.0) -> float:
         """
