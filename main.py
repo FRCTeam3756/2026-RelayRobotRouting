@@ -7,12 +7,10 @@ the license viewable in the root directory of this project.
 import time
 
 import numpy as np
-import ntcore
 
 import cv2
 from ultralytics import YOLO
 
-from constants.detection import Constants
 from constants.detection import RobotCommand
 from constants.display import DisplayConstants
 from constants.model import ModelConstants
@@ -29,9 +27,9 @@ from src.pathfinder import Pathfinder
 def main():
     logger = setup_logger()
 
-    print(f"[init] Loading model: {ModelConstants.MODEL}")
+    logger.info(f"[init] Loading model: {ModelConstants.MODEL}")
     model = YOLO(ModelConstants.MODEL)
-    print("[init] Model ready.")
+    logger.info("[init] Model ready.")
 
     camera_manager = CameraManager()
     gui = GUI()
@@ -40,8 +38,8 @@ def main():
     classifier = Classifier()
     network_table = NetworkTable()
 
-    sources = camera_manager.open_camera_sources()
-    print("[init] Cameras ready using OpenCV VideoCapture. Starting pipeline...\n")
+    cameras = camera_manager.start_cameras()
+    logger.info("[init] Camera threads ready using OpenCV VideoCapture. Starting pipeline...\n")
 
     last_valid_time = 0.0
     heartbeat = 0
@@ -51,11 +49,9 @@ def main():
             detections = []
             debug_frames = []
 
-            for source in sources:
-                ret, frame = camera_manager.read_camera_frame(source)
-                if not ret:
-                    label = source["camera"]["label"]
-                    print(f"[warn] {label} frame grab failed.")
+            for camera_state in cameras:
+                ret, frame = camera_manager.read_latest_frame(camera_state)
+                if not ret or frame is None:
                     continue
 
                 results = model.predict(
@@ -73,15 +69,19 @@ def main():
                         kp_conf,
                         conf_threshold=ModelConstants.GESTURE_CONFIDENCE_THRESHOLD,
                     )
-                    angle = pathfinder.compute_outputs(bbox, source["camera"]["mount_deg"])
-                    speed = PathfindingConstants.WAIT_SPEED if command == RobotCommand.WAIT else PathfindingConstants.APPROACH_SPEED
+                    angle = pathfinder.compute_outputs(bbox, camera_state["camera"]["mount_deg"])
+                    speed = (
+                        PathfindingConstants.WAIT_SPEED
+                        if command == RobotCommand.WAIT
+                        else PathfindingConstants.APPROACH_SPEED
+                    )
                     detections.append({
                         "area": area,
                         "command": command,
                         "angle": angle,
                         "speed": speed,
                         "target": target,
-                        "camera": source["camera"],
+                        "camera": camera_state["camera"],
                     })
                 else:
                     command = RobotCommand.WAIT
@@ -95,8 +95,8 @@ def main():
                     command,
                     angle,
                     speed,
-                    camera_label=source["camera"]["label"],
-                    camera_mount_deg=source["camera"]["mount_deg"],
+                    camera_label=camera_state["camera"]["label"],
+                    camera_mount_deg=camera_state["camera"]["mount_deg"],
                 )
                 debug_frames.append(debug_frame)
 
@@ -140,7 +140,7 @@ def main():
     finally:
         network_table.set_angle(0.0)
         network_table.set_speed(0.0)
-        camera_manager.release_camera_sources(sources)
+        camera_manager.stop_cameras()
         cv2.destroyAllWindows()
         print("[info] Published 0.0, 0.0 and exited cleanly.")
 
