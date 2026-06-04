@@ -7,7 +7,6 @@ the license viewable in the root directory of this project.
 import cv2
 
 from constants.camera import CameraConstants
-from constants.constants import Constants
 from constants.display import DisplayConstants
 from logs.logging_setup import setup_logger
 

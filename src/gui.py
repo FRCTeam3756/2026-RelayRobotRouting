@@ -7,8 +7,8 @@ the license viewable in the root directory of this project.
 import cv2
 import numpy as np
 
-from constants.constants import Constants
-from constants.constants import RobotCommand
+from constants.detection import DetectionConstants
+from constants.detection import RobotCommand
 from logs.logging_setup import setup_logger
 
 
@@ -75,15 +75,15 @@ class GUI:
             return tuple(int(v) for v in kp_xy[idx])
 
         def edge_color(a, b):
-            if a in (Constants.KP_LEFT_SHOULDER, Constants.KP_LEFT_ELBOW, Constants.KP_LEFT_WRIST, Constants.KP_LEFT_HIP) or \
-                    b in (Constants.KP_LEFT_SHOULDER, Constants.KP_LEFT_ELBOW, Constants.KP_LEFT_WRIST, Constants.KP_LEFT_HIP):
-                return Constants.LEFT_SIDE_COLOR
-            if a in (Constants.KP_RIGHT_SHOULDER, Constants.KP_RIGHT_ELBOW, Constants.KP_RIGHT_WRIST, Constants.KP_RIGHT_HIP) or \
-                    b in (Constants.KP_RIGHT_SHOULDER, Constants.KP_RIGHT_ELBOW, Constants.KP_RIGHT_WRIST, Constants.KP_RIGHT_HIP):
-                return Constants.RIGHT_SIDE_COLOR
-            return Constants.CENTER_COLOR
+            if a in (DetectionConstants.KP_LEFT_SHOULDER, DetectionConstants.KP_LEFT_ELBOW, DetectionConstants.KP_LEFT_WRIST, DetectionConstants.KP_LEFT_HIP) or \
+                    b in (DetectionConstants.KP_LEFT_SHOULDER, DetectionConstants.KP_LEFT_ELBOW, DetectionConstants.KP_LEFT_WRIST, DetectionConstants.KP_LEFT_HIP):
+                return DetectionConstants.LEFT_SIDE_COLOR
+            if a in (DetectionConstants.KP_RIGHT_SHOULDER, DetectionConstants.KP_RIGHT_ELBOW, DetectionConstants.KP_RIGHT_WRIST, DetectionConstants.KP_RIGHT_HIP) or \
+                    b in (DetectionConstants.KP_RIGHT_SHOULDER, DetectionConstants.KP_RIGHT_ELBOW, DetectionConstants.KP_RIGHT_WRIST, DetectionConstants.KP_RIGHT_HIP):
+                return DetectionConstants.RIGHT_SIDE_COLOR
+            return DetectionConstants.CENTER_COLOR
 
-        for a, b in Constants.COCO_SKELETON:
+        for a, b in DetectionConstants.COCO_SKELETON:
             pa = point(a)
             pb = point(b)
             if pa is None or pb is None:
@@ -94,9 +94,9 @@ class GUI:
             p = point(idx)
             if p is None:
                 continue
-            color = Constants.CENTER_COLOR
-            if idx in (Constants.KP_LEFT_WRIST, Constants.KP_LEFT_ELBOW, Constants.KP_LEFT_SHOULDER, Constants.KP_LEFT_HIP):
-                color = Constants.LEFT_SIDE_COLOR
-            elif idx in (Constants.KP_RIGHT_WRIST, Constants.KP_RIGHT_ELBOW, Constants.KP_RIGHT_SHOULDER, Constants.KP_RIGHT_HIP):
-                color = Constants.RIGHT_SIDE_COLOR
+            color = DetectionConstants.CENTER_COLOR
+            if idx in (DetectionConstants.KP_LEFT_WRIST, DetectionConstants.KP_LEFT_ELBOW, DetectionConstants.KP_LEFT_SHOULDER, DetectionConstants.KP_LEFT_HIP):
+                color = DetectionConstants.LEFT_SIDE_COLOR
+            elif idx in (DetectionConstants.KP_RIGHT_WRIST, DetectionConstants.KP_RIGHT_ELBOW, DetectionConstants.KP_RIGHT_SHOULDER, DetectionConstants.KP_RIGHT_HIP):
+                color = DetectionConstants.RIGHT_SIDE_COLOR
             cv2.circle(frame, p, 4, color, -1, cv2.LINE_AA)

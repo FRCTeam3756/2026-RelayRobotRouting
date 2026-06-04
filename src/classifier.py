@@ -6,7 +6,7 @@ the license viewable in the root directory of this project.
 
 import numpy as np
 
-from constants.constants import Constants, RobotCommand
+from constants.detection import DetectionConstants, RobotCommand
 from logs.logging_setup import setup_logger
 
 class Classifier:
@@ -30,8 +30,8 @@ class Classifier:
 
         shoulder_points = [
             point for point in (
-                get_point(Constants.KP_LEFT_SHOULDER),
-                get_point(Constants.KP_RIGHT_SHOULDER),
+                get_point(DetectionConstants.KP_LEFT_SHOULDER),
+                get_point(DetectionConstants.KP_RIGHT_SHOULDER),
             )
             if point is not None
         ]
@@ -47,7 +47,7 @@ class Classifier:
 
         wait_margin = max(6.0, shoulder_sep * 0.08)
 
-        for wrist_idx in (Constants.KP_LEFT_WRIST, Constants.KP_RIGHT_WRIST):
+        for wrist_idx in (DetectionConstants.KP_LEFT_WRIST, DetectionConstants.KP_RIGHT_WRIST):
             wrist = get_point(wrist_idx)
             if wrist is None:
                 continue

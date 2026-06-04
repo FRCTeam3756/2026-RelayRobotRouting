@@ -12,10 +12,11 @@ import ntcore
 import cv2
 from ultralytics import YOLO
 
-from constants.constants import Constants
-from constants.constants import RobotCommand
+from constants.detection import Constants
+from constants.detection import RobotCommand
 from constants.display import DisplayConstants
 from constants.model import ModelConstants
+from constants.pathfinding import PathfindingConstants
 from logs.logging_setup import setup_logger
 from src.camera_manager import CameraManager
 from src.classifier import Classifier
@@ -73,7 +74,7 @@ def main():
                         conf_threshold=ModelConstants.GESTURE_CONFIDENCE_THRESHOLD,
                     )
                     angle = pathfinder.compute_outputs(bbox, source["camera"]["mount_deg"])
-                    speed = Constants.WAIT_SPEED if command == RobotCommand.WAIT else Constants.APPROACH_SPEED
+                    speed = PathfindingConstants.WAIT_SPEED if command == RobotCommand.WAIT else PathfindingConstants.APPROACH_SPEED
                     detections.append({
                         "area": area,
                         "command": command,

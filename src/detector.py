@@ -7,7 +7,7 @@ the license viewable in the root directory of this project.
 import cv2
 import numpy as np
 
-from constants.constants import Constants
+from constants.detection import DetectionConstants
 from logs.logging_setup import setup_logger
 
 
@@ -66,7 +66,7 @@ class Detector:
             return False
 
         hsv = cv2.cvtColor(roi, cv2.COLOR_BGR2HSV)
-        mask = cv2.inRange(hsv, Constants.ORANGE_HUE_LOW,
-                           Constants.ORANGE_HUE_HIGH)
+        mask = cv2.inRange(hsv, DetectionConstants.ORANGE_HUE_LOW,
+                           DetectionConstants.ORANGE_HUE_HIGH)
         orange_fraction = mask.sum() / 255 / (roi.shape[0] * roi.shape[1])
-        return orange_fraction >= Constants.ORANGE_AREA_THRESHOLD
+        return orange_fraction >= DetectionConstants.ORANGE_AREA_THRESHOLD

@@ -6,7 +6,6 @@ the license viewable in the root directory of this project.
 
 import ntcore
 
-from constants.constants import Constants
 from constants.networking import NetworkingConstants
 from logs.logging_setup import setup_logger
 
@@ -17,8 +16,8 @@ class NetworkTable:
 
         nt_inst = ntcore.NetworkTableInstance.getDefault()
         nt_inst.startClient4(NetworkingConstants.CLIENT_NAME)
-        nt_inst.setServerTeam(Constants.TEAM)
-        print(f"[init] NT connecting to team {Constants.TEAM}...")
+        nt_inst.setServerTeam(NetworkingConstants.TEAM)
+        print(f"[init] NT connecting to team {NetworkingConstants.TEAM}...")
 
         table = nt_inst.getTable(NetworkingConstants.TABLE_NAME)
         self.angle_pub = table.getDoubleTopic("desiredAngle").publish()

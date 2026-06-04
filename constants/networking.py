@@ -10,3 +10,4 @@ import logging
 class NetworkingConstants:
     CLIENT_NAME: str = "frc-vision"
     TABLE_NAME: str = "Vision"
+    TEAM = 3756

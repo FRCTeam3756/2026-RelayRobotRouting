@@ -13,7 +13,7 @@ class RobotCommand(str, Enum):
     DRIVE = "Drive"
 
 
-class Constants:
+class DetectionConstants:
     KP_LEFT_SHOULDER = 5
     KP_RIGHT_SHOULDER = 6
     KP_LEFT_ELBOW = 7
@@ -38,9 +38,3 @@ class Constants:
     LEFT_SIDE_COLOR = (0, 220, 255)
     RIGHT_SIDE_COLOR = (255, 180, 0)
     CENTER_COLOR = (235, 235, 235)
-
-    TEAM = 3756
-
-    APPROACH_SPEED = 0.5   # Drive → move forward
-    RETREAT_SPEED = -0.4   # hand DOWN → move back
-    WAIT_SPEED = 0.0   # Wait → stop
